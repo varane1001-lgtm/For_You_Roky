@@ -25,6 +25,12 @@ canvas:active{cursor:grabbing}
 button{pointer-events:auto;font:inherit;color:#ffe3ea;background:#2a0c18cc;border:1px solid #8b3a55;border-radius:99px;min-height:44px;padding:0 20px;cursor:pointer}
 button:hover{background:#4a1529}
 button:focus-visible{outline:2px solid #ffb3c6;outline-offset:3px}
+#debut{position:fixed;inset:0;width:100%;height:100%;z-index:9;border:0;border-radius:0;background:#050204;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;font-size:30px;font-style:italic;transition:opacity .7s,visibility .7s}
+#debut:hover{background:#050204}#debut:focus-visible{outline-offset:-8px}
+#debut svg{width:min(34vw,150px);animation:coeur 1.3s ease-in-out infinite}
+@keyframes coeur{0%,60%,100%{transform:none}20%{transform:scale(1.12)}40%{transform:scale(1.02)}}
+#debut.off{opacity:0;visibility:hidden}
+@media(prefers-reduced-motion:reduce){#debut svg{animation:none}}
 #intro{position:fixed;inset:0;margin:0;padding:0 28px 6vh;display:grid;place-items:center;text-align:center;pointer-events:none;font-style:italic;font-size:clamp(28px,8.4vw,44px);line-height:1.28;text-wrap:balance;opacity:0;transform:translateY(10px);transition:opacity .9s,transform 1.2s cubic-bezier(.2,.8,.2,1)}
 #intro.on{opacity:1;transform:none}
 #invite{margin:0;max-width:13em;font-size:clamp(23px,7vw,30px);line-height:1.25;text-wrap:balance}
@@ -60,6 +66,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webki
 <body>
 <div id="halo"></div>
 <canvas id="c" role="img" aria-label="A pink 3D flower made of the words I love you in many languages"></canvas>
+<button id="debut" type="button" aria-label="Tap to start"><svg viewBox="0 0 60 56" aria-hidden="true"><path d="M30 52C4 34 2 20 8 11c6-8 18-6 22 4 4-10 16-12 22-4 6 9 4 23-22 41Z" fill="#d62b62"/></svg><span>Tap to start</span></button>
 <p id="intro"><span>I’ll be the first person to tell you <span style="white-space:nowrap">“I love you”</span> in every language in the world</span></p>
 <h1 id="pour">For you, Rokaya</h1>
 
@@ -237,13 +244,19 @@ cv.addEventListener('pointerup',fin);cv.addEventListener('pointercancel',fin);
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom=cl(zoom*Math.exp(-e.deltaY*.0012),.6,2.6)},{passive:false});
 
 /* ---- Musique de fond : poser music44.mp3 à côté de index.html ---- */
-const son=new Audio();son.loop=true;son.volume=.6;son.preload='metadata';
+const DEPART=8; // seconde où commence la musique
+const son=new Audio();son.volume=.6;son.preload='auto';
 const pistes=['music44.mp3','music44.m4a'];
-const joue=()=>son.play().catch(()=>{});
+const cale=()=>{if(son.currentTime<DEPART-.05)son.currentTime=DEPART};
+const joue=()=>son.play().then(cale).catch(()=>{});
+son.addEventListener('loadedmetadata',cale);
+son.addEventListener('ended',()=>{son.currentTime=DEPART;joue()}); // en boucle, toujours depuis la 8e seconde
 son.addEventListener('error',()=>{if(pistes.length)son.src=pistes.shift()});
 son.src=pistes.shift();
-addEventListener('click',()=>{if(son.paused)joue()}); // le son attend le premier toucher
-document.addEventListener('visibilitychange',()=>{if(document.hidden)son.pause();else if(son.currentTime)joue()});
+let parti=false; // le navigateur n'autorise le son qu'après un appui : tout démarre donc avec « Tap to start »
+$('debut').addEventListener('click',()=>{if(parti)return;parti=true;joue();$('debut').classList.add('off')});
+for(const t of['pointerup','touchend','click'])addEventListener(t,()=>{if(parti&&son.paused)joue()},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)son.pause();else if(parti)joue()});
 
 /* ---- La lettre ---- */
 let lettre=false,envol=0,recul=0,angle=0,occupe=false;
@@ -289,7 +302,7 @@ addEventListener('keydown',e=>{if(e.key=='Escape')referme()});
 /* ---- Déroulé : explosion, bouton, éclosion ---- */
 let T1=-5.2,der=0,TT=0;
 function etat(dt){
-  TT+=dt;T1+=dt;
+  TT+=dt;if(parti)T1+=dt;
   if(calme)return{A:1,B:1,G:1};
   return{G:1-Math.pow(1-cl(T1/1.7),3),A:cl((T1-1.3)/4.2),B:ss(5,10,T1)};
 }
